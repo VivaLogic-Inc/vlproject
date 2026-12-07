@@ -55,12 +55,6 @@ class InferenceProvider < ApplicationRecord
   # A key assigned but not saved, as after a failed update, is not stored.
   def api_key_stored? = persisted? && api_key_in_database.present?
 
-  # Bypasses the contract: removing a credential must always be possible, even
-  # against a server that would reject the resulting unauthenticated probe.
-  def remove_api_key!
-    update_columns(api_key: nil, updated_at: Time.current)
-  end
-
   def in_use? = models_in_use.exists?
 
   def uses

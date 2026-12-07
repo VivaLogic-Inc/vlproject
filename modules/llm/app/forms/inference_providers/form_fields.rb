@@ -43,7 +43,7 @@ module InferenceProviders
       server_fields(form)
 
       if model.api_key_stored?
-        form.html_content { stored_api_key_row }
+        form.html_content { render(masked_api_key_field) }
       else
         api_key_field(form)
       end
@@ -67,15 +67,6 @@ module InferenceProviders
       )
     end
 
-    def stored_api_key_row
-      render(Primer::BaseComponent.new(tag: :div, classes: "FormControl")) do
-        render(Primer::OpenProject::FlexLayout.new(align_items: :flex_end, classes: "FormControl-input-wrap")) do |flex|
-          flex.with_column(flex: 1) { render(masked_api_key_field) }
-          flex.with_column(ml: 2) { render(remove_api_key_button) }
-        end
-      end
-    end
-
     def masked_api_key_field
       Primer::Alpha::TextField.new(
         name: :saved_api_key,
@@ -83,19 +74,6 @@ module InferenceProviders
         disabled: true,
         value: "*********",
         validation_message: model.errors.full_messages_for(:api_key).first
-      )
-    end
-
-    def remove_api_key_button
-      Primer::Beta::IconButton.new(
-        icon: :trash,
-        scheme: :danger,
-        size: :medium,
-        tag: :a,
-        href: url_helpers.delete_api_key_dialog_inference_provider_path(model),
-        "aria-label": I18n.t("admin.inference_providers.form.api_key_remove"),
-        data: { controller: "async-dialog" },
-        test_selector: "llm-inference-provider--remove-api-key"
       )
     end
 

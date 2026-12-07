@@ -67,8 +67,6 @@ RSpec.describe "Admin inference providers", :llm_server_helpers, :skip_csrf, :we
         -> { patch inference_provider_path(provider), params: { inference_provider: { title: "Changed" } } },
         -> { get deletion_dialog_inference_provider_path(provider), headers: turbo_headers },
         -> { delete inference_provider_path(provider) },
-        -> { get delete_api_key_dialog_inference_provider_path(provider), headers: turbo_headers },
-        -> { delete api_key_inference_provider_path(provider) },
         -> { get status_inference_providers_path, headers: turbo_headers }
       ].each do |request|
         request.call
@@ -109,9 +107,6 @@ RSpec.describe "Admin inference providers", :llm_server_helpers, :skip_csrf, :we
       expect(response).to have_http_status(:forbidden)
 
       delete inference_provider_path(provider)
-      expect(response).to have_http_status(:forbidden)
-
-      delete api_key_inference_provider_path(provider)
       expect(response).to have_http_status(:forbidden)
 
       get status_inference_providers_path, headers: turbo_headers
@@ -155,15 +150,6 @@ RSpec.describe "Admin inference providers", :llm_server_helpers, :skip_csrf, :we
       get llm_connection_path
 
       expect(page.all("[data-test-selector^='llm-inference-provider--row-']").map(&:text).first).to include("A first")
-    end
-
-    it "offers removing a key only from a provider that has one" do
-      keyless = create(:inference_provider, api_key: nil)
-
-      get llm_connection_path
-
-      expect(page).to have_css("[data-test-selector='llm-inference-provider--delete-api-key-#{provider.id}']", visible: :all)
-      expect(page).to have_no_css("[data-test-selector='llm-inference-provider--delete-api-key-#{keyless.id}']", visible: :all)
     end
 
     it "is gone while the features are switched off" do
@@ -411,14 +397,6 @@ RSpec.describe "Admin inference providers", :llm_server_helpers, :skip_csrf, :we
       expect(html.at_css("input[name='inference_provider[api_key]']")).to be_nil
     end
 
-    it "offers a trash icon button that opens the remove-key dialog" do
-      get edit_dialog_inference_provider_path(provider), headers: turbo_headers
-
-      button = Nokogiri::HTML(response.parsed_body).at_css("[data-test-selector='llm-inference-provider--remove-api-key']")
-      expect(button["href"]).to eq(delete_api_key_dialog_inference_provider_path(provider))
-      expect(button["data-controller"]).to eq("async-dialog")
-    end
-
     it "asks for a key while none is stored" do
       provider.update!(api_key: nil)
 
@@ -528,31 +506,6 @@ RSpec.describe "Admin inference providers", :llm_server_helpers, :skip_csrf, :we
         expect(response.body).to include("was rejected by the LLM server")
         expect(provider.reload.api_format).to eq("openai")
       end
-    end
-  end
-
-  describe "removing the API key" do
-    let!(:provider) { create(:inference_provider, base_url:) }
-
-    it "renders the confirmation" do
-      get delete_api_key_dialog_inference_provider_path(provider), headers: turbo_headers
-
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include(I18n.t("admin.inference_providers.delete_api_key.heading"))
-    end
-
-    it "removes the key but keeps the provider" do
-      delete api_key_inference_provider_path(provider)
-
-      expect(response).to redirect_to(llm_connection_path)
-      expect(flash[:notice]).to eq(I18n.t("admin.inference_providers.delete_api_key.success"))
-      expect(provider.reload).to have_attributes(api_key: nil, base_url:)
-    end
-
-    it "does not contact the server" do
-      delete api_key_inference_provider_path(provider)
-
-      expect(a_request(:any, %r{\Ahttps?://(?:[^/@]+@)?(?:[^/:]+\.)?example\.com(?::\d+)?(?:/|\z)})).not_to have_been_made
     end
   end
 
