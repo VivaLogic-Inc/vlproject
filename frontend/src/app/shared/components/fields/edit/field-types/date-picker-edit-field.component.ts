@@ -74,6 +74,10 @@ export abstract class DatePickerEditFieldComponent extends EditFieldComponent im
   }
 
   public onInputFocused():void {
+    // Guards against the modal re-opening itself: closing it restores focus to
+    // this input, which re-fires this handler while `opened` is still true.
+    if (this.opened || this.componentDestroyed) return;
+
     this
       .change
       .getForm(true)
@@ -87,6 +91,8 @@ export abstract class DatePickerEditFieldComponent extends EditFieldComponent im
   }
 
   public showDatePickerModal():void {
+    if (this.opened) return;
+
     this.opModalService
       .show(
         OpWpDatePickerModalComponent,

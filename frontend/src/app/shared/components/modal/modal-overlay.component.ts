@@ -122,12 +122,16 @@ export class OpModalOverlayComponent extends UntilDestroyedMixin {
   }
 
   private createAndAttachPortalInstance(data:ModalData):void {
+    const triggerElement = data.triggerElement
+      ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+
     const { modal, injector, notFullscreen, mobileTopPosition } = data;
     this.notFullscreen = notFullscreen;
     this.mobileTopPosition = mobileTopPosition;
     const portal = new ComponentPortal(modal, null, injector);
     const ref = this.portalOutlet.attach(portal);
     const instance = ref.instance;
+    instance.triggerElement = triggerElement;
 
     this.modalService.activeModalInstance$.next(instance);
     this.cdRef.detectChanges();
