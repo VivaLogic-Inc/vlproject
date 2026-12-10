@@ -192,4 +192,27 @@ RSpec.describe Backlogs::Sprints::ResolveLeftoverService do
       expect(regular_work_package.reload.sprint).to eq(target_sprint)
     end
   end
+
+  context "when a work package moves to another project before the locks are taken" do
+    let(:other_project) { create(:project, enabled_module_names: %w[backlogs work_package_tracking]) }
+
+    before do
+      allow(Backlogs::WorkPackages::BatchMoveLocks).to receive(:new).and_wrap_original do |new_locks, **arguments|
+        new_locks.call(**arguments).tap do |locks|
+          allow(locks).to receive(:acquire_members).and_wrap_original do |acquire_members, **member_arguments|
+            first_work_package.update_columns(project_id: other_project.id)
+            acquire_members.call(**member_arguments)
+          end
+        end
+      end
+    end
+
+    subject(:result) { instance.call(action: "move_to_top_of_backlog") }
+
+    it "skips that work package and moves the others", :aggregate_failures do
+      expect(result).to be_success
+      expect(first_work_package.reload).to have_attributes(project: other_project, sprint: leftover_sprint)
+      expect(closed_work_package.reload.sprint).to be_nil
+    end
+  end
 end
