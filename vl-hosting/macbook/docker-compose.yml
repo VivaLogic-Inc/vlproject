@@ -1,0 +1,44 @@
+# vlproject on a MacBook: our fork's all-in-one image (web, worker, Postgres,
+# memcached, Caddy in one container) plus an optional Cloudflare tunnel.
+#
+#   docker compose up -d                  # local only: http://localhost:8080
+#   docker compose --profile share up -d  # also start the Cloudflare tunnel
+#
+# Settings come from .env (copy .env.example). See README.md.
+name: vlproject
+
+services:
+  openproject:
+    build:
+      context: ../..
+      dockerfile: docker/prod/Dockerfile
+      target: all-in-one
+      args:
+        BIM_SUPPORT: "false"
+    image: vlproject:local
+    restart: unless-stopped
+    environment:
+      OPENPROJECT_HOST__NAME: ${OPENPROJECT_HOST__NAME:-localhost:8080}
+      OPENPROJECT_HTTPS: ${OPENPROJECT_HTTPS:-false}
+      OPENPROJECT_SECRET_KEY_BASE: ${OPENPROJECT_SECRET_KEY_BASE:?set OPENPROJECT_SECRET_KEY_BASE in .env}
+      OPENPROJECT_DEFAULT__LANGUAGE: en
+    ports:
+      # Bound to localhost only: teammates come in through the tunnel, never the LAN.
+      - "127.0.0.1:${LOCAL_PORT:-8080}:80"
+    volumes:
+      - pgdata:/var/openproject/pgdata
+      - assets:/var/openproject/assets
+
+  cloudflared:
+    profiles: ["share"]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env to use --profile share}
+    depends_on:
+      - openproject
+
+volumes:
+  pgdata:
+  assets:
